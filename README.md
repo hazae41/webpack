@@ -8,11 +8,6 @@ npm install @hazae41/webpack
 
 [**📦 NPM**](https://www.npmjs.com/package/@hazae41/webpack)
 
-## Features
-
-- WebAssembly-compatible
-- Fails on self-reference
-
 ## Usage 
 
 ```tsx
