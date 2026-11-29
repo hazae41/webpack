@@ -18,7 +18,7 @@ type Packable =
   | string
   | bigint
   | Array<Packable>
-  | { [k: string]: Packable }
+  | Record<string, Packable>
 ```
 
 ```tsx

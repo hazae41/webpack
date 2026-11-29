@@ -3,46 +3,37 @@
 import { Readable, Writable } from "@hazae41/binary";
 import type { Cursor } from "@hazae41/cursor";
 
-export type Packable =
-  | null
-  | number
-  | Uint8Array
-  | string
-  | bigint
-  | Array<Packable>
-  | { [k: string]: Packable }
-
 export class Packed {
 
   constructor(
-    readonly value: Packable
+    readonly data: unknown
   ) { }
 
   size() {
-    return Packed.size(this.value)
+    return Packed.size(this.data)
   }
 
   write(cursor: Cursor) {
-    return Packed.write(this.value, cursor)
+    return Packed.write(this.data, cursor)
   }
 
   encode() {
-    return Packed.encode(this.value)
+    return Packed.encode(this.data)
   }
 
 }
 
 export namespace Packed {
 
-  export function encode(value: Packable) {
-    return Writable.writeToBytes(new Packed(value))
+  export function encode(data: unknown) {
+    return Writable.writeToBytes(new Packed(data))
   }
 
-  export function decode(bytes: Uint8Array): Packable {
-    return Readable.readFromBytes(Packed, bytes)
+  export function decode(blob: Uint8Array): unknown {
+    return Readable.readFromBytes(Packed, blob)
   }
 
-  export function read(cursor: Cursor): Packable {
+  export function read(cursor: Cursor): unknown {
     const type = cursor.readUint8()
 
     if (type === 0)
@@ -53,15 +44,15 @@ export namespace Packed {
 
     if (type === 2) {
       const size = cursor.readUint32()
-      const data = cursor.read(size)
+      const blob = cursor.read(size)
 
-      return data
+      return blob
     }
 
     if (type === 3) {
       const size = cursor.readUint32()
-      const data = cursor.read(size)
-      const text = new TextDecoder().decode(data)
+      const blob = cursor.read(size)
+      const text = new TextDecoder().decode(blob)
 
       return text
     }
@@ -69,9 +60,9 @@ export namespace Packed {
     if (type === 4) {
       const sign = cursor.readUint8()
       const size = cursor.readUint32()
-      const data = cursor.read(size)
+      const blob = cursor.read(size)
 
-      const absolute = BigInt("0x" + data.toHex())
+      const absolute = BigInt("0x" + blob.toHex())
       const relative = sign ? -absolute : absolute
 
       return relative
@@ -79,7 +70,7 @@ export namespace Packed {
 
     if (type === 5) {
       const length = cursor.readUint32()
-      const values = new Array<Packable>(length)
+      const values = new Array<unknown>(length)
 
       for (let i = 0; i < length; i++)
         values[i] = read(cursor)
@@ -89,12 +80,12 @@ export namespace Packed {
 
     if (type === 6) {
       const length = cursor.readUint32()
-      const record = {} as Record<string, Packable>
+      const record = {} as Record<string, unknown>
 
       for (let i = 0; i < length; i++) {
         const subsize = cursor.readUint32()
-        const subdata = cursor.read(subsize)
-        const subtext = new TextDecoder().decode(subdata)
+        const subblob = cursor.read(subsize)
+        const subtext = new TextDecoder().decode(subblob)
 
         record[subtext] = read(cursor)
       }
@@ -105,91 +96,82 @@ export namespace Packed {
     throw new Error("Non-decodable type")
   }
 
-  export function size(value: Packable) {
-    if (value == null)
+  export function size(data: unknown) {
+    if (data == null)
       return 1
 
-    if (typeof value === "number")
+    if (typeof data === "number")
       return 1 + 8
 
-    if (value instanceof Uint8Array)
-      return 1 + 4 + value.length
+    if (data instanceof Uint8Array)
+      return 1 + 4 + data.length
 
-    if (typeof value === "string")
-      return 1 + 4 + new TextEncoder().encode(value).length
+    if (typeof data === "string")
+      return 1 + 4 + new TextEncoder().encode(data).length
 
-    if (typeof value === "bigint") {
-      const absolute = value < 0n ? -value : value
+    if (typeof data === "bigint") {
+      const absolute = data < 0n ? -data : data
 
       const text = absolute.toString(16)
-      const data = Uint8Array.fromHex(text.length % 2 === 1 ? "0" + text : text)
+      const blob = Uint8Array.fromHex(text.length % 2 === 1 ? "0" + text : text)
 
-      return 1 + 1 + 4 + data.length
+      return 1 + 1 + 4 + blob.length
     }
 
-    if (Array.isArray(value)) {
+    if (Array.isArray(data)) {
       let total = 0
 
       total += 1
 
       total += 4
 
-      for (const subvalue of value)
-        total += size(subvalue)
+      for (const subdata of data)
+        total += size(subdata)
 
       return total
     }
 
-    if (typeof value === "object") {
+    if (typeof data === "object") {
+      const entries = Object.entries(data)
+
       let total = 0
 
       total += 1
 
       total += 4
 
-      for (const subtext in value) {
-        const subdata = new TextEncoder().encode(subtext)
+      for (const [subtext, subdata] of entries) {
+        const subblob = new TextEncoder().encode(subtext)
 
         total += 4
-        total += subdata.length
+        total += subblob.length
 
-        total += size(value[subtext])
+        total += size(subdata)
       }
 
       return total
     }
 
-    throw new Error("Non-encodable value")
+    throw new Error("Non-encodable data")
   }
 
-  export function write(value: Packable, cursor: Cursor) {
-    if (value == null) {
+  export function write(data: unknown, cursor: Cursor) {
+    if (data == null) {
       cursor.writeUint8(0)
 
       return
     }
 
-    if (typeof value === "number") {
+    if (typeof data === "number") {
       cursor.writeUint8(1)
 
-      cursor.writeFloat64(value)
+      cursor.writeFloat64(data)
 
       return
     }
 
-    if (value instanceof Uint8Array) {
+    if (data instanceof Uint8Array) {
       cursor.writeUint8(2)
-
-      cursor.writeUint32(value.length)
-      cursor.write(value)
-
-      return
-    }
-
-    if (typeof value === "string") {
-      cursor.writeUint8(3)
-
-      const data = new TextEncoder().encode(value)
 
       cursor.writeUint32(data.length)
       cursor.write(data)
@@ -197,53 +179,64 @@ export namespace Packed {
       return
     }
 
-    if (typeof value === "bigint") {
+    if (typeof data === "string") {
+      cursor.writeUint8(3)
+
+      const blob = new TextEncoder().encode(data)
+
+      cursor.writeUint32(blob.length)
+      cursor.write(blob)
+
+      return
+    }
+
+    if (typeof data === "bigint") {
       cursor.writeUint8(4)
 
-      const [negative, absolute] = value < 0n ? [1, -value] : [0, value]
+      const [negative, absolute] = data < 0n ? [1, -data] : [0, data]
 
       const text = absolute.toString(16)
-      const data = Uint8Array.fromHex(text.length % 2 === 1 ? "0" + text : text)
+      const blob = Uint8Array.fromHex(text.length % 2 === 1 ? "0" + text : text)
 
       cursor.writeUint8(negative)
 
-      cursor.writeUint32(data.length)
-      cursor.write(data)
+      cursor.writeUint32(blob.length)
+      cursor.write(blob)
 
       return
     }
 
-    if (Array.isArray(value)) {
+    if (Array.isArray(data)) {
       cursor.writeUint8(5)
 
-      cursor.writeUint32(value.length)
+      cursor.writeUint32(data.length)
 
-      for (const subvalue of value)
-        write(subvalue, cursor)
+      for (const subdata of data)
+        write(subdata, cursor)
 
       return
     }
 
-    if (typeof value === "object") {
-      const keys = Object.keys(value)
+    if (typeof data === "object") {
+      const entries = Object.entries(data)
 
       cursor.writeUint8(6)
 
-      cursor.writeUint32(keys.length)
+      cursor.writeUint32(entries.length)
 
-      for (const subtext of keys) {
-        const subdata = new TextEncoder().encode(subtext)
+      for (const [subtext, subdata] of entries) {
+        const subblob = new TextEncoder().encode(subtext)
 
-        cursor.writeUint32(subdata.length)
-        cursor.write(subdata)
+        cursor.writeUint32(subblob.length)
+        cursor.write(subblob)
 
-        write(value[subtext], cursor)
+        write(subdata, cursor)
       }
 
       return
     }
 
-    throw new Error("Non-encodable value")
+    throw new Error("Non-encodable data")
   }
 
 }
