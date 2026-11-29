@@ -22,7 +22,7 @@ type Packable =
 ```
 
 ```tsx
-import { Packed } from "@hazae41/packed"
+import { Packed } from "@hazae41/webpack"
 
 const uncoded = { a: null, b: 123, c: 123n, d: "hello", e: Uint8Array.fromHex("deadbeef"), f: ["a", "b", "c"], g: { x: 123.456, y: 789 }, h: [{ name: "John", age: 30 }] }
 
