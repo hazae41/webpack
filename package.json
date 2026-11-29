@@ -1,7 +1,7 @@
 {
   "type": "module",
   "name": "@hazae41/webpack",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Wire format for JavaScript primitives",
   "homepage": "https://github.com/hazae41/webpack",
   "repository": "github:hazae41/webpack",
