@@ -13,6 +13,7 @@ npm install @hazae41/webpack
 ```tsx
 type Packable =
   | null
+  | boolean
   | number
   | Uint8Array
   | string

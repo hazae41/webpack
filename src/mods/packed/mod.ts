@@ -40,16 +40,19 @@ export namespace Packed {
       return null
 
     if (type === 1)
-      return cursor.readFloat64()
+      return Boolean(cursor.readUint8())
 
-    if (type === 2) {
+    if (type === 2)
+      return Number(cursor.readFloat64())
+
+    if (type === 3) {
       const size = cursor.readUint32()
       const blob = cursor.read(size)
 
       return blob
     }
 
-    if (type === 3) {
+    if (type === 4) {
       const size = cursor.readUint32()
       const blob = cursor.read(size)
       const text = new TextDecoder().decode(blob)
@@ -57,7 +60,7 @@ export namespace Packed {
       return text
     }
 
-    if (type === 4) {
+    if (type === 5) {
       const sign = cursor.readUint8()
       const size = cursor.readUint32()
       const blob = cursor.read(size)
@@ -68,7 +71,7 @@ export namespace Packed {
       return relative
     }
 
-    if (type === 5) {
+    if (type === 6) {
       const length = cursor.readUint32()
       const values = new Array<unknown>(length)
 
@@ -78,7 +81,7 @@ export namespace Packed {
       return values
     }
 
-    if (type === 6) {
+    if (type === 7) {
       const length = cursor.readUint32()
       const record = {} as Record<string, unknown>
 
@@ -99,6 +102,9 @@ export namespace Packed {
   export function size(data: unknown) {
     if (data == null)
       return 1
+
+    if (typeof data === "boolean")
+      return 1 + 1
 
     if (typeof data === "number")
       return 1 + 8
@@ -162,8 +168,16 @@ export namespace Packed {
       return
     }
 
-    if (typeof data === "number") {
+    if (typeof data === "boolean") {
       cursor.writeUint8(1)
+
+      cursor.writeUint8(data ? 1 : 0)
+
+      return
+    }
+
+    if (typeof data === "number") {
+      cursor.writeUint8(2)
 
       cursor.writeFloat64(data)
 
@@ -171,7 +185,7 @@ export namespace Packed {
     }
 
     if (data instanceof Uint8Array) {
-      cursor.writeUint8(2)
+      cursor.writeUint8(3)
 
       cursor.writeUint32(data.length)
       cursor.write(data)
@@ -180,7 +194,7 @@ export namespace Packed {
     }
 
     if (typeof data === "string") {
-      cursor.writeUint8(3)
+      cursor.writeUint8(4)
 
       const blob = new TextEncoder().encode(data)
 
@@ -191,7 +205,7 @@ export namespace Packed {
     }
 
     if (typeof data === "bigint") {
-      cursor.writeUint8(4)
+      cursor.writeUint8(5)
 
       const [negative, absolute] = data < 0n ? [1, -data] : [0, data]
 
@@ -207,7 +221,7 @@ export namespace Packed {
     }
 
     if (Array.isArray(data)) {
-      cursor.writeUint8(5)
+      cursor.writeUint8(6)
 
       cursor.writeUint32(data.length)
 
@@ -220,7 +234,7 @@ export namespace Packed {
     if (typeof data === "object") {
       const entries = Object.entries(data)
 
-      cursor.writeUint8(6)
+      cursor.writeUint8(7)
 
       cursor.writeUint32(entries.length)
 
